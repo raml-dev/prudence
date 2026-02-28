@@ -1,0 +1,5 @@
+[dependency-groups]
+dev = [
+    "linden>=0.5.1",
+    "pydantic>=2.11.7",
+]
