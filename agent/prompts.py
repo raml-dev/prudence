@@ -40,7 +40,7 @@ CRITICAL INSTRUCTION: You are ONLY allowed to comment on the following line numb
 
 If you find issues in other lines, IGNORE THEM. Do not include them in your output.
 
-Here is the content of the file:
+Here is the content of the file (each line is prefixed with its line number):
 ```
 {file_content}
 ```

@@ -67,7 +67,10 @@ class GitHubProvider:
         for file in files:
             # Decode file content
             try:
-                file_content = repo.get_contents(file.filename, ref=pr.head.sha).decoded_content.decode("utf-8")
+                raw_content = repo.get_contents(file.filename, ref=pr.head.sha).decoded_content.decode("utf-8")
+                # Add line numbers to the content to help the LLM identify lines correctly
+                lines = raw_content.splitlines()
+                file_content = "\n".join(f"{i+1:4d} | {line}" for i, line in enumerate(lines))
             except Exception:
                 continue # Skip if file cannot be read (e.g. deleted or binary)
                 

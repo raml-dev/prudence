@@ -6,7 +6,11 @@ from integration.github import GitHubProvider
 def main():
     parser = argparse.ArgumentParser(description="Prudence: AI Code Reviewer")
     parser.add_argument("pr_number", type=int, help="The pull request number to analyze.")
+    parser.add_argument("--dry-run", action="store_true", help="Print the comments without publishing them to GitHub.")
     args = parser.parse_args()
+    
+    if args.dry_run:
+        print("\n[DRY RUN] mode activated")
 
     config = Configuration()
     GitHubProvider.initialize(
@@ -26,14 +30,17 @@ def main():
         else:
             print("  No comments.")
 
-    # Publish comments to GitHub
-    print("\nPublishing comments to GitHub PR...")
-    GitHubProvider.comment_pr_file(
-        repo_name=config.repo_name,
-        pr_number=args.pr_number,
-        comments=reviews
-    )
-    print("Done!")
+    if args.dry_run:
+        print("\n[DRY RUN] Skipping publishing comments to GitHub PR.")
+    else:
+        # Publish comments to GitHub
+        print("\nPublishing comments to GitHub PR...")
+        GitHubProvider.comment_pr_file(
+            repo_name=config.repo_name,
+            pr_number=args.pr_number,
+            comments=reviews
+        )
+        print("Done!")
 
 if __name__ == "__main__":
     main()
