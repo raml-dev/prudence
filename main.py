@@ -1,6 +1,7 @@
 import argparse
 from agent.prudence import Prudence
 from configuration.config import Configuration
+from integration.github import GitHubProvider
 
 def main():
     parser = argparse.ArgumentParser(description="Prudence: AI Code Reviewer")
@@ -8,6 +9,12 @@ def main():
     args = parser.parse_args()
 
     config = Configuration()
+    GitHubProvider.initialize(
+        token=config.github_token,
+        app_id=config.github_app_id,
+        private_key=config.github_private_key,
+        installation_id=config.github_installation_id
+    )
     agent = Prudence(config)
     reviews = agent.analyze_pr(args.pr_number)
     
@@ -18,6 +25,15 @@ def main():
                 print(f"  - Line {comment.line}: {comment.body}")
         else:
             print("  No comments.")
+
+    # Publish comments to GitHub
+    print("\nPublishing comments to GitHub PR...")
+    GitHubProvider.comment_pr_file(
+        repo_name=config.repo_name,
+        pr_number=args.pr_number,
+        comments=reviews
+    )
+    print("Done!")
 
 if __name__ == "__main__":
     main()

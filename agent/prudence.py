@@ -1,17 +1,9 @@
 from typing import List
-from github import Github
+from integration.github import GitHubProvider
 from langchain_core.prompts import ChatPromptTemplate
 from configuration.config import Configuration
-from pydantic import BaseModel
 from agent.prompts import SYSTEM_PROMPT, FILE_ANALYSIS_PROMPT
-
-class Comment(BaseModel):
-    line: int
-    body: str
-
-class PrudenceOutput(BaseModel):
-    file: str
-    comments: List[Comment]
+from agent.models import PrudenceOutput, Comment
 
 class Prudence:
     def __init__(self, config: Configuration): 
@@ -29,17 +21,40 @@ class Prudence:
         self.__chain = prompt_template | llm_with_structured_output
 
     def analyze_pr(self, pr_number: int) -> List[PrudenceOutput]:
-        g = Github(self.__config.github_token)
-        repo = g.get_repo(self.__config.repo_name)
-        pr = repo.get_pull(pr_number)
-        files = pr.get_files()
+        files_data = GitHubProvider.get_pr_files(self.__config.repo_name, pr_number)
         
         results = []
-        for file in files:
-            file_content = repo.get_contents(file.filename, ref=pr.head.sha).decoded_content.decode("utf-8")
-            prompt = FILE_ANALYSIS_PROMPT.format(file_path=file.filename, file_content=file_content)
+        for file_data in files_data:
+            changed_lines = file_data.get("changed_lines", [])
+            
+            # Skip file if no lines were added/modified (e.g. only deletions)
+            if not changed_lines:
+                continue
+
+            changed_lines_str = ", ".join(map(str, changed_lines))
+            prompt = FILE_ANALYSIS_PROMPT.format(
+                file_path=file_data["filename"], 
+                file_content=file_data["content"],
+                changed_lines=changed_lines_str
+            )
+            
             review = self.run(prompt)
-            results.append(review)
+            
+            # Programmatically filter out any comments that the AI hallucinated outside the allowed diff or are too low severity
+            valid_comments = []
+            if review and review.comments:
+                for comment in review.comments:
+                    if comment.line not in changed_lines:
+                        print(f"Skipping AI comment on {file_data['filename']} line {comment.line} (not in PR diff)")
+                    elif getattr(comment, 'severity', 5) < 4:
+                        print(f"Skipping AI comment on {file_data['filename']} line {comment.line} (severity {comment.severity} too low)")
+                    else:
+                        valid_comments.append(comment)
+                        
+                review.comments = valid_comments
+                
+            if review and review.comments:
+                results.append(review)
             
         return results
     
