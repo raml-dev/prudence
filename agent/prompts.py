@@ -25,11 +25,13 @@ Expected JSON Structure:
     {{
       "line": 10,
       "severity": 4,
-      "body": "Description of the critical issue or potential bug"
+      "body": "Description of the critical issue or potential bug",
+      "suggestion": "optional string containing the exact corrected code snippet to replace the line"
     }}
   ]
 }}
 
+If you can propose a direct code fix, provide the exact corrected code snippet in the `suggestion` field. If no direct code fix is applicable, omit the field or leave it empty.
 If you find no issues of severity 4 or 5 in the file, return an empty list for the `comments` field."""
 
 FILE_ANALYSIS_PROMPT = """

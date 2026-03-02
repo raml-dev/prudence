@@ -98,6 +98,9 @@ class GitHubProvider:
                 for comment in output.comments:
                     formatted_body = f"> 🤖 **Prudence AI**\n> \n> {comment.body}"
                     
+                    if comment.suggestion:
+                        formatted_body += f"\n\n```suggestion\n{comment.suggestion}\n```"
+                    
                     try:
                         pr.create_review_comment(
                             body=formatted_body,
