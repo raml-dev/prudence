@@ -1,46 +1,51 @@
+import asyncio
 import argparse
-from agent.prudence import Prudence
-from configuration.config import Configuration
-from integration.github import GitHubProvider
+import os
+from google.adk.runners import InMemoryRunner
+from google.adk.sessions import InMemorySessionService
+from agent.agent import root_agent
 
-def main():
-    parser = argparse.ArgumentParser(description="Prudence: AI Code Reviewer")
+async def main():
+    parser = argparse.ArgumentParser(description="Prudence: AI Code Reviewer (ADK V2)")
     parser.add_argument("pr_number", type=int, help="The pull request number to analyze.")
-    parser.add_argument("--dry-run", action="store_true", help="Print the comments without publishing them to GitHub.")
     args = parser.parse_args()
-    
-    if args.dry_run:
-        print("\n[DRY RUN] mode activated")
 
-    config = Configuration()
-    GitHubProvider.initialize(
-        token=config.github_token,
-        app_id=config.github_app_id,
-        private_key=config.github_private_key,
-        installation_id=config.github_installation_id
+    # ADK uses a Runner to execute agents
+    session_service = InMemorySessionService()
+    runner = InMemoryRunner(
+        agent=root_agent,
+        app_name="agent",
+        session_service=session_service
     )
-    agent = Prudence(config)
-    reviews = agent.analyze_pr(args.pr_number)
-    
-    for review in reviews:
-        print(f"Review for file: {review.file}")
-        if review.comments:
-            for comment in review.comments:
-                print(f"  - Line {comment.line}: {comment.body}")
-        else:
-            print("  No comments.")
 
-    if args.dry_run:
-        print("\n[DRY RUN] Skipping publishing comments to GitHub PR.")
-    else:
-        # Publish comments to GitHub
-        print("\nPublishing comments to GitHub PR...")
-        GitHubProvider.comment_pr_file(
-            repo_name=config.repo_name,
-            pr_number=args.pr_number,
-            comments=reviews
-        )
-        print("Done!")
+    # Initialize a session and set state
+    user_id = "cli_user"
+    session_id = f"pr_{args.pr_number}"
+    await session_service.create_session(app_name="agent", user_id=user_id, session_id=session_id)
+    
+    # Inject PR number into state
+    session = await session_service.get_session(app_name="agent", user_id=user_id, session_id=session_id)
+    session.state["pr_number"] = args.pr_number
+
+    print(f"🔍 Starting Prudence AI Review for PR #{args.pr_number}...")
+
+    # Run the agent
+    async for event in runner.run_async(
+        user_id=user_id,
+        session_id=session_id,
+        new_message=None # We trigger it via state
+    ):
+        if event.content:
+            # ADK events can be strings or more complex structures
+            if isinstance(event.content, str):
+                print(f"[{event.author}] {event.content}")
+            else:
+                # Handle types.Content or other objects
+                try:
+                    text = event.content.parts[0].text
+                    print(f"[{event.author}] {text}")
+                except:
+                    pass
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())
